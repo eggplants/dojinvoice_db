@@ -42,7 +42,7 @@ classifiers = [
 ]
 dynamic = [ "version" ]
 dependencies = [
-  "dlsite-async>=0.10.2,<1",
+  "dlsite-async>=0.10.2,<2",
 ]
 urls.Documentation = "https://egpl.dev/dojinvoice_db/"
 urls.Issues = "https://github.com/eggplants/dojinvoice_db/issues"
