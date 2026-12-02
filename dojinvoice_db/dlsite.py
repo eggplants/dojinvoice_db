@@ -30,7 +30,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Self
 
-from aiohttp import ClientError, ClientResponseError, ClientTimeout
+from curl_cffi.requests.exceptions import HTTPError, RequestException
 from dlsite_async import AgeCategory, BookType, DlsiteAPI, Work, WorkType
 
 if TYPE_CHECKING:
@@ -196,7 +196,7 @@ class DlsiteClient:
         self._throttle = _Throttle(interval)
         self._semaphore = asyncio.Semaphore(max(concurrency, 1))
         self._retries = max(retries, 1)
-        self._timeout = ClientTimeout(total=timeout)
+        self._timeout = timeout
         self.request_count = 0
 
     async def __aenter__(self) -> Self:
@@ -227,21 +227,26 @@ class DlsiteClient:
                 await self._throttle.wait()
                 self.request_count += 1
                 try:
-                    async with self.api.get(
+                    response = await self.api.get(
                         url,
                         params=dict(params or {}),
                         headers={"User-Agent": USER_AGENT},
                         timeout=self._timeout,
-                    ) as response:
-                        return await response.text()
-                except ClientResponseError as e:
-                    if e.status not in _RETRY_STATUSES:
-                        if e.status in {403, 404}:
+                    )
+                except HTTPError as e:
+                    # curl-level failures (HTTP/2 stream errors, partial
+                    # bodies, ...) are HTTPErrors without a response; they
+                    # are treated as transient like any other network error.
+                    status = e.response.status_code if e.response is not None else None
+                    if status is not None and status not in _RETRY_STATUSES:
+                        if status in {403, 404}:
                             return None
                         raise
                     last_error = e
-                except (ClientError, TimeoutError) as e:
+                except RequestException as e:
                     last_error = e
+                else:
+                    return response.text
             backoff = 2.0**attempt
             LOGGER.warning("request failed (%s), retrying in %.0fs: %s", last_error, backoff, url)
             await asyncio.sleep(backoff)

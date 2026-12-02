@@ -3,10 +3,9 @@ import time
 from datetime import datetime
 
 import pytest
-from aiohttp import ClientResponseError, RequestInfo, ServerTimeoutError
+from curl_cffi import Response
+from curl_cffi.requests.exceptions import HTTPError, Timeout
 from dlsite_async import AgeCategory, BookType, WorkType
-from multidict import CIMultiDict, CIMultiDictProxy
-from yarl import URL
 
 from dojinvoice_db.dlsite import (
     DlsiteClient,
@@ -167,41 +166,34 @@ def test_parse_detail_html_survives_unescaped_brackets_in_description():
     assert parse_detail_html(html)["genre"] == ["ASMR"]
 
 
-class FakeResponse:
-    def __init__(self, text):
-        self._text = text
-
-    async def text(self):
-        return self._text
+def make_response(status=200, text=""):
+    response = Response()
+    response.status_code = status
+    response.content = text.encode()
+    response.encoding = "utf-8"
+    return response
 
 
 class FakeGet:
-    """Callable standing in for ``ClientSession.get``, replaying ``outcomes``."""
+    """Coroutine function standing in for ``DlsiteAPI.get``, replaying ``outcomes``."""
 
     def __init__(self, outcomes):
         self.outcomes = list(outcomes)
         self.calls = 0
         self.urls: list[str] = []
 
-    def __call__(self, url, **kwargs):
+    async def __call__(self, url, **kwargs):
         self.urls.append(url)
-        return self
-
-    async def __aenter__(self):
         outcome = self.outcomes[self.calls]
         self.calls += 1
         if isinstance(outcome, Exception):
             raise outcome
-        return FakeResponse(outcome)
-
-    async def __aexit__(self, *_):
-        return None
+        return make_response(text=outcome)
 
 
 def http_error(status):
-    url = URL("https://example.invalid/")
-    request_info = RequestInfo(url, "GET", CIMultiDictProxy(CIMultiDict()), url)
-    return ClientResponseError(request_info, (), status=status)
+    """Mirror what ``raise_for_status=True`` raises for a non-2xx/3xx response."""
+    return HTTPError(f"HTTP Error {status}", 0, make_response(status))
 
 
 @pytest.fixture
@@ -253,7 +245,7 @@ async def test_get_text_reraises_unexpected_client_errors(monkeypatch):
     client = DlsiteClient(interval=0)
     monkeypatch.setattr(client.api, "get", FakeGet([http_error(401)]))
     try:
-        with pytest.raises(ClientResponseError):
+        with pytest.raises(HTTPError):
             await client._get_text("https://example.invalid/")
     finally:
         await client.close()
@@ -261,7 +253,7 @@ async def test_get_text_reraises_unexpected_client_errors(monkeypatch):
 
 async def test_get_text_retries_transient_failures(monkeypatch, no_sleep):
     client = DlsiteClient(interval=0, retries=3)
-    fake = FakeGet([http_error(503), ServerTimeoutError(), "body"])
+    fake = FakeGet([http_error(503), Timeout("timed out"), "body"])
     monkeypatch.setattr(client.api, "get", fake)
     try:
         assert await client._get_text("https://example.invalid/") == "body"

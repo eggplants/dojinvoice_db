@@ -27,13 +27,13 @@ def summary_work(product_id="RJ1", **kwargs):
 def detailed_work(product_id="RJ1", **kwargs):
     return summary_work(
         product_id,
-        circle="サークル",
-        description="説明",
+        maker_name="サークル",
+        intro_masked="説明",
         file_size="1.5GB",
         genre=["ASMR", "耳舐め"],
         voice_actor=["声優A", "声優B"],
         scenario=["書き手"],
-        file_format=["WAV"],
+        file_format_legacy=["WAV"],
         event=["イベント"],
         sample_images=["//img/1.jpg", "//img/2.jpg"],
         **kwargs,

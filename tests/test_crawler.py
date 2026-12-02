@@ -6,7 +6,7 @@ from dojinvoice_db import crawler
 from dojinvoice_db.crawler import CrawlSession
 from dojinvoice_db.models import CrawlOptions
 
-DETAIL = {"circle": "サークル", "genre": ["ASMR"], "voice_actor": ["声優A"], "description": "説明"}
+DETAIL = {"maker_name": "サークル", "genre": ["ASMR"], "voice_actor": ["声優A"], "intro_masked": "説明"}
 
 
 def session(db, client, **kwargs):

@@ -7,12 +7,12 @@ from dojinvoice_db import cli
 from dojinvoice_db.db import WorkDatabase
 
 DETAIL = {
-    "circle": "サークル",
+    "maker_name": "サークル",
     "genre": ["ASMR", "耳舐め"],
     "voice_actor": ["声優A"],
-    "description": "説明文",
+    "intro_masked": "説明文",
     "file_size": "1.5GB",
-    "file_format": ["WAV"],
+    "file_format_legacy": ["WAV"],
 }
 
 
